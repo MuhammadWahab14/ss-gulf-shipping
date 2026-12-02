@@ -126,9 +126,10 @@
     window.addEventListener('port:select', function (e) { choose(e.detail.name); });
     $$('.ports li').forEach(function (li) {
       var n = li.querySelector('b'); if (!n) return; var name = n.textContent;
-      li.setAttribute('role', 'button'); li.tabIndex = 0; li.setAttribute('aria-label', 'Set ' + name + ' as destination');
-      li.addEventListener('click', function () { choose(name); });
-      li.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); choose(name); } });
+      var pb = d.createElement('button'); pb.type = 'button'; pb.className = 'pbtn'; pb.setAttribute('aria-label', 'Set ' + name + ' as destination');
+      while (li.firstChild) pb.appendChild(li.firstChild);
+      li.appendChild(pb); li.classList.add('is-btn');
+      pb.addEventListener('click', function () { choose(name); });
     });
     update();
   }
@@ -154,6 +155,9 @@
     $$('input', cfg).forEach(function (i) { i.addEventListener('change', apply); });
     apply();
   }
+
+  /* the planner and container builder are not real submissions (kept out of the HTML so a strict CSP can stay on) */
+  $$('#planner, #cfg').forEach(function (f) { f.addEventListener('submit', function (e) { e.preventDefault(); }); });
 
   /* ---------- tabs (about: mission / vision / philosophy) ---------- */
   $$('[data-tabs]').forEach(function (box) {
@@ -192,7 +196,7 @@
     var qs = new URLSearchParams(window.location.search);
     var f = qs.get('from'), t = qs.get('to'), s = qs.get('service'), det = qs.get('detail'), c = qs.get('cfg'), k = qs.get('km');
     var lines = [];
-    if (f || t) lines.push('Route: ' + (f || '?') + ' → ' + (t || '?') + (k ? ' (about ' + Number(k).toLocaleString('en-US') + ' km straight-line)' : ''));
+    if (f || t) lines.push('Route: ' + (f || '?') + ' → ' + (t || '?') + (k && isFinite(Number(k)) ? ' (about ' + Number(k).toLocaleString('en-US') + ' km straight-line)' : ''));
     if (s) lines.push('Service: ' + s + (det ? ' (' + det + ')' : ''));
     if (c) lines.push('Container: ' + c);
     if (lines.length) {

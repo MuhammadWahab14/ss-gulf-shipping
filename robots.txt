@@ -1,0 +1,5 @@
+# All crawlers may read the public pages. No AI-crawler rules are set on purpose: decide that policy separately.
+User-agent: *
+Allow: /
+
+Sitemap: https://muhammadwahab14.github.io/ss-gulf-shipping/sitemap.xml

@@ -4,6 +4,40 @@ const path = require('path');
 
 /* ---------------- Site data (content from ssgulfshipping.com) ---------------- */
 const SITE = 'SS Gulf Shipping';
+// Public address of the deployed site. Set SITE_URL (with a trailing slash) when the site moves to its own domain, then rebuild:
+//   SITE_URL=https://www.example.com/ node build.js
+const SITE_URL = (process.env.SITE_URL || 'https://muhammadwahab14.github.io/ss-gulf-shipping/').replace(/\/?$/, '/');
+const SITE_BASE = new URL(SITE_URL).pathname;
+const crypto = require('crypto');
+const crumbLD = (name, file, extra = []) => JSON.stringify({
+  '@context': 'https://schema.org',
+  '@graph': [{ '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: 'Home', item: SITE_URL }, { '@type': 'ListItem', position: 2, name, item: SITE_URL + file }] }, ...extra]
+});
+// The site is served as static files, so response headers cannot be set. A Content-Security-Policy meta tag is added instead:
+// every inline script is allowed by its SHA-256 hash, not by 'unsafe-inline'.
+function withCsp(html) {
+  html = html.replace(/\r\n/g, '\n');
+  const hashes = [];
+  html.replace(/<script\b([^>]*)>([\s\S]*?)<\/script>/g, (m, attrs, body) => {
+    if (/\bsrc=/.test(attrs) || /application\/ld\+json/.test(attrs)) return m;
+    hashes.push("'sha256-" + crypto.createHash('sha256').update(body, 'utf8').digest('base64') + "'");
+    return m;
+  });
+  const csp = [
+    "default-src 'self' file:",
+    "script-src 'self' file: " + hashes.join(' ') + ' https://cdn.jsdelivr.net',
+    "style-src 'self' file: 'unsafe-inline' https://fonts.googleapis.com",
+    'font-src https://fonts.gstatic.com',
+    "img-src 'self' file: data: blob: https://flagcdn.com https://d2ol7oe51mr4n9.cloudfront.net",
+    "media-src 'self' file: blob: https://d2ol7oe51mr4n9.cloudfront.net",
+    "connect-src 'self' file:",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    'upgrade-insecure-requests'
+  ].join('; ');
+  return html.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="' + csp + '">');
+}
 const PHONE_PT = { show: '+351 920 630 874', tel: '+351920630874' };
 const PHONE_PK = { show: '+92 312 2829789', tel: '+923122829789' };
 const EMAILS = ['sos@ssgulfshipping.com', 'mhi@ssgulfshipping.com', 'syedfahad@ssgulfshipping.com'];
@@ -78,15 +112,26 @@ const VIEWERS3D = fs.readFileSync(path.join(__dirname, 'assets/js/viewers3d.js')
 const MODELS = { 'freight-forwarding': 'ship', nvocc: 'container', trucking: 'truck', 'container-trading': 'stack' };
 const VLABEL = { ship: 'Interactive 3D container ship. Drag or use the arrow keys to rotate.', container: 'Interactive 3D SS Gulf Shipping container. Drag or use the arrow keys to rotate.', truck: 'Interactive 3D truck. Drag or use the arrow keys to rotate.', stack: 'Interactive 3D stack of shipping containers. Drag or use the arrow keys to rotate.' };
 
-function head({ title, desc, jsonld, three }) {
+function head({ title, desc, jsonld, three, file, robots, base }) {
+  const canon = file === 'index.html' ? SITE_URL : SITE_URL + file;
   return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">${base ? `
+<base href="${base}">` : ''}
 <title>${title}</title>
 <meta name="description" content="${desc}">
 <meta name="theme-color" content="#06111F">
+<meta name="referrer" content="strict-origin-when-cross-origin">${robots ? `\n<meta name="robots" content="${robots}">` : ''}${robots ? '' : `
+<link rel="canonical" href="${canon}">
+<meta property="og:url" content="${canon}">`}
+<meta property="og:image" content="${SITE_URL}assets/img/hero.jpg">
+<meta property="og:image:alt" content="Container port at dusk with gantry cranes and stacked containers">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="${title}">
+<meta name="twitter:description" content="${desc}">
+<meta name="twitter:image" content="${SITE_URL}assets/img/hero.jpg">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="${SITE}">
 <meta property="og:title" content="${title}">
@@ -128,15 +173,15 @@ function footer() {
         <p>SS Gulf Shipping is a customer-focused logistics company providing reliable freight solutions with efficient cargo handling and timely delivery worldwide.</p>
       </div>
       <div>
-        <h4>Quick links</h4>
+        <h3>Quick links</h3>
         <ul>${NAV.map(([h, l]) => `<li><a href="${h}">${l}</a></li>`).join('')}</ul>
       </div>
       <div>
-        <h4>Services</h4>
+        <h3>Services</h3>
         <ul>${SERVICES.map(s => `<li><a href="services.html#${s.id}">${s.short === 'NVOCC' ? 'NVOCC Services' : s.title}</a></li>`).join('')}</ul>
       </div>
       <div>
-        <h4>Contact us</h4>
+        <h3>Contact us</h3>
         <ul class="fcontact">
           <li>${ic('pin')}<span><b>Karachi, Pakistan</b><a href="tel:${PHONE_PK.tel}">${PHONE_PK.show}</a></span></li>
           <li>${ic('pin')}<span><b>Lisbon, Portugal</b><a href="tel:${PHONE_PT.tel}">${PHONE_PT.show}</a></span></li>
@@ -158,8 +203,8 @@ function footer() {
 </html>`;
 }
 
-function page({ file, title, desc, body, inner = true, jsonld, three = false, viewers = false, port3d = true }) {
-  let html = `${head({ title, desc, jsonld, three })}
+function page({ file, title, desc, body, inner = true, jsonld, three = false, viewers = false, port3d = true, robots, base }) {
+  let html = `${head({ title, desc, jsonld, three, file, robots, base })}
 <body${inner ? ' class="page-inner"' : ''}>
 ${header(file, inner)}
 <main id="main">
@@ -168,6 +213,7 @@ ${body}
 ${footer()}`;
   if (three && port3d) html = html.replace('</body>', `<script type="module">\n${PORT3D}\n</script>\n</body>`);
   if (viewers) html = html.replace('</body>', `<script type="module">\n${VIEWERS3D}\n</script>\n</body>`);
+  html = withCsp(html);
   fs.writeFileSync(path.join(__dirname, file), html);
   console.log('wrote', file, (html.length / 1024).toFixed(1) + ' KB');
 }
@@ -207,7 +253,7 @@ const portsBlock = (cls = 'sec--navy2') => `<section class="sec ${cls} ports-sec
       <span class="eyebrow rv">Where we work</span>
       <h2 id="ports-h" class="display h2 rv" style="margin:18px 0 14px;max-width:none">Our currently working ports</h2>
       <p class="lead rv">Ports across the Gulf, the Indian subcontinent, South-East Asia and all over Europe.</p>
-      <form class="planner rv" id="planner" data-ports="${PLANNER_DATA}" onsubmit="return false" aria-labelledby="pl-h">
+      <form class="planner rv" id="planner" data-ports="${PLANNER_DATA}" aria-labelledby="pl-h">
         <span class="eyebrow">Plan your shipment</span>
         <h3 id="pl-h" class="display">Pick a route</h3>
         <div class="pl-row">
@@ -245,7 +291,7 @@ page({
   title: 'SS Gulf Shipping — Moving your cargo with confidence',
   desc: 'Freight forwarding, NVOCC, trucking and container trading from Karachi, Lisbon and Dubai. Efficient cargo handling, transparent operations and on-time delivery.',
   jsonld: JSON.stringify({
-    '@context': 'https://schema.org', '@type': 'Organization', name: SITE, url: 'https://ssgulfshipping.com/',
+    '@context': 'https://schema.org', '@type': 'Organization', name: SITE, url: SITE_URL, logo: SITE_URL + 'assets/img/logo.png',
     email: EMAILS[0], telephone: PHONE_PT.tel,
     address: [{ '@type': 'PostalAddress', addressLocality: 'Karachi', addressCountry: 'PK' }, { '@type': 'PostalAddress', addressLocality: 'Lisbon', addressCountry: 'PT' }, { '@type': 'PostalAddress', addressLocality: 'Dubai', addressCountry: 'AE' }]
   }),
@@ -343,8 +389,9 @@ ${cta}`
 /* ---------------- ABOUT ---------------- */
 page({
   file: 'about.html', three: true, viewers: true,
-  title: 'About us — SS Gulf Shipping',
-  desc: 'SS Gulf Shipping is a customer-focused logistics and shipping company: our mission, vision, philosophy and core values.',
+  title: 'About SS Gulf Shipping — Freight Forwarding & NVOCC',
+  desc: 'SS Gulf Shipping is a customer-focused freight forwarding and shipping company. Read our mission, vision, philosophy and core values.',
+  jsonld: crumbLD('About us', 'about.html'),
   body: `
 ${pageHero({ img: 'tug.webp', h1: 'About us', crumb: 'About us', view: 'ship', tod: 0.62 })}
 
@@ -425,8 +472,9 @@ ${cta}`
 /* ---------------- SERVICES ---------------- */
 page({
   file: 'services.html', three: true, viewers: true,
-  title: 'Our services — SS Gulf Shipping',
-  desc: 'Freight forwarding (FCL and LCL), NVOCC, trucking and container trading, plus the ports and regions SS Gulf Shipping currently works, from the Gulf and India to South-East Asia and Europe.',
+  title: 'Our services — Freight Forwarding, NVOCC | SS Gulf Shipping',
+  desc: 'FCL and LCL freight forwarding, NVOCC, trucking and container trading, plus the Gulf, Asian and European ports and regions we work.',
+  jsonld: crumbLD('Services', 'services.html', SERVICES.map((s) => ({ '@type': 'Service', name: s.title, description: s.text, url: SITE_URL + 'services.html#' + s.id, provider: { '@type': 'Organization', name: SITE } }))),
   body: `
 ${pageHero({ img: 'docks.webp', h1: 'Our services', crumb: 'Services', view: 'crane', tod: 0.05 })}
 <nav class="subnav" aria-label="Jump to a section"><div class="wrap"><a href="#freight-forwarding">Freight forwarding</a><a href="#nvocc">NVOCC</a><a href="#trucking">Trucking</a><a href="#container-trading">Container trading</a><a href="#configurator">Container builder</a><a href="#ports-h">Ports &amp; planner</a></div></nav>
@@ -461,7 +509,7 @@ ${pageHero({ img: 'docks.webp', h1: 'Our services', crumb: 'Services', view: 'cr
 <section class="sec sec--navy2" id="configurator" aria-labelledby="cfg-h">
   <div class="wrap">
     <div class="cfg cfg--card">
-      <form class="cfg__ui rv" id="cfg" onsubmit="return false">
+      <form class="cfg__ui rv" id="cfg">
         <span class="eyebrow">Container trading</span>
         <h2 id="cfg-h" class="display h2">Specify your container</h2>
         <fieldset><legend>Size</legend>
@@ -502,8 +550,9 @@ ${cta}`
 const mapLink = q => `https://www.google.com/maps/search/?api=1&amp;query=${encodeURIComponent(q)}`;
 page({
   file: 'contact.html', three: true, viewers: true,
-  title: 'Contact us — SS Gulf Shipping',
-  desc: 'Contact SS Gulf Shipping in Karachi, Lisbon or Dubai for freight forwarding, NVOCC, trucking and container trading quotes.',
+  title: 'Contact us — Karachi, Lisbon & Dubai | SS Gulf Shipping',
+  desc: 'Contact SS Gulf Shipping in Karachi, Lisbon or Dubai for freight forwarding, NVOCC, trucking and container trading quotes. Call, email or send a request.',
+  jsonld: crumbLD('Contact us', 'contact.html'),
   body: `
 ${pageHero({ img: 'night.webp', h1: 'Contact us', crumb: 'Contact us', view: 'yard', tod: 0.78 })}
 
@@ -579,7 +628,8 @@ const legalLayout = (inner) => {
 page({
   file: 'privacy.html', three: true,
   title: 'Privacy Policy — SS Gulf Shipping',
-  desc: 'How SS Gulf Shipping collects, uses and protects personal information submitted through this website.',
+  desc: 'How SS Gulf Shipping collects, uses and protects personal information submitted through this website, and the choices you have.',
+  jsonld: crumbLD('Privacy Policy', 'privacy.html'),
   body: `
 ${legalHead('Privacy Policy', 'Privacy Policy', 'ship', 0.55)}
 ${legalLayout(`
@@ -607,7 +657,8 @@ ${cta}`
 page({
   file: 'terms.html', three: true,
   title: 'Terms & Conditions — SS Gulf Shipping',
-  desc: 'Terms for using the SS Gulf Shipping website and how quotes and shipments are handled.',
+  desc: 'Terms for using the SS Gulf Shipping website and how quotes and shipments are handled. Read them before requesting a quote.',
+  jsonld: crumbLD('Terms & Conditions', 'terms.html'),
   body: `
 ${legalHead('Terms &amp; Conditions', 'Terms &amp; Conditions', 'crane', 0.2)}
 ${legalLayout(`
@@ -632,3 +683,43 @@ ${legalLayout(`
 ${cta}`
 });
 
+/* ---------------- 404 (GitHub Pages serves it for any unknown address, so it uses <base>) ---------------- */
+page({
+  file: '404.html', inner: true, robots: 'noindex', base: SITE_BASE,
+  title: 'Page not found — SS Gulf Shipping',
+  desc: 'The page you were looking for could not be found. Return to the SS Gulf Shipping home page or contact us.',
+  body: `
+<section class="sec sec--paper" style="padding-top:clamp(130px,16vw,210px)">
+  <div class="wrap">
+    <span class="eyebrow">Error 404</span>
+    <h1 class="display h2h">Page not found</h1>
+    <p class="lead">That address does not exist or has moved. Use the menu above, or go back to the home page.</p>
+    <div class="row"><a class="btn btn--primary" href="index.html">Back to home ${ic('arrow')}</a><a class="btn btn--ghost-dark" href="contact.html">Contact us</a></div>
+  </div>
+</section>`
+});
+
+/* ---------------- crawler files ---------------- */
+{
+  const today = new Date().toISOString().slice(0, 10);
+  const urls = [['', '1.0'], ['services.html', '0.9'], ['about.html', '0.8'], ['contact.html', '0.8'], ['privacy.html', '0.3'], ['terms.html', '0.3']];
+  fs.writeFileSync(path.join(__dirname, 'sitemap.xml'), '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
+    urls.map(([u, p]) => `  <url><loc>${SITE_URL}${u}</loc><lastmod>${today}</lastmod><priority>${p}</priority></url>`).join('\n') + '\n</urlset>\n');
+  fs.writeFileSync(path.join(__dirname, 'robots.txt'), `# All crawlers may read the public pages. No AI-crawler rules are set on purpose: decide that policy separately.\nUser-agent: *\nAllow: /\n\nSitemap: ${SITE_URL}sitemap.xml\n`);
+  fs.writeFileSync(path.join(__dirname, 'llms.txt'), `# ${SITE} LLC
+
+> Freight forwarding, NVOCC, trucking and container trading company with offices in Karachi (Pakistan), Lisbon (Portugal) and Dubai (UAE).
+
+## Pages
+- [Home](${SITE_URL}): overview of the company and its services
+- [Our services](${SITE_URL}services.html): freight forwarding (FCL and LCL), NVOCC, trucking, container trading
+- [About us](${SITE_URL}about.html): mission, vision, philosophy and values
+- [Contact us](${SITE_URL}contact.html): offices, phone numbers, email and the quote request form
+- [Privacy policy](${SITE_URL}privacy.html)
+- [Terms and conditions](${SITE_URL}terms.html)
+
+## Ports and regions served
+${PORTS.filter(([n]) => n !== 'Karachi').map(([n, c]) => `- ${n} (${c})`).join('\n')}
+`);
+  console.log('wrote sitemap.xml, robots.txt, llms.txt');
+}

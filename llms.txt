@@ -1,0 +1,23 @@
+# SS Gulf Shipping LLC
+
+> Freight forwarding, NVOCC, trucking and container trading company with offices in Karachi (Pakistan), Lisbon (Portugal) and Dubai (UAE).
+
+## Pages
+- [Home](https://muhammadwahab14.github.io/ss-gulf-shipping/): overview of the company and its services
+- [Our services](https://muhammadwahab14.github.io/ss-gulf-shipping/services.html): freight forwarding (FCL and LCL), NVOCC, trucking, container trading
+- [About us](https://muhammadwahab14.github.io/ss-gulf-shipping/about.html): mission, vision, philosophy and values
+- [Contact us](https://muhammadwahab14.github.io/ss-gulf-shipping/contact.html): offices, phone numbers, email and the quote request form
+- [Privacy policy](https://muhammadwahab14.github.io/ss-gulf-shipping/privacy.html)
+- [Terms and conditions](https://muhammadwahab14.github.io/ss-gulf-shipping/terms.html)
+
+## Ports and regions served
+- Jebel Ali (Dubai, UAE)
+- Sohar (Oman)
+- Mundra (India)
+- Nhava Sheva (India)
+- Chittagong (Bangladesh)
+- Hamburg (Germany)
+- All over Europe (Europe)
+- Laem Chabang (Thailand)
+- Bangkok (Thailand)
+- Haiphong (Vietnam)

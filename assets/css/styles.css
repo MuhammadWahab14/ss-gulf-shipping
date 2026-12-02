@@ -192,7 +192,7 @@ ul{margin:0;padding:0;list-style:none}
 /* Footer */
 .ftr{background:var(--navy-950);padding:clamp(56px,7vw,96px) 0 0;border-top:1px solid var(--line)}
 .ftr__grid{display:grid;grid-template-columns:1.4fr .8fr .9fr 1.5fr;gap:clamp(28px,4vw,56px)}
-.ftr h4{font:700 12px/1 var(--font-body);letter-spacing:.26em;text-transform:uppercase;color:var(--orange);margin-bottom:22px}
+.ftr h3,.ftr h4{font:700 12px/1 var(--font-body);letter-spacing:.26em;text-transform:uppercase;color:var(--orange);margin-bottom:22px}
 .ftr p{color:var(--muted);font-size:15px;max-width:34ch;margin-top:20px}
 .ftr li{margin-bottom:12px}
 .ftr a{text-decoration:none;color:var(--muted);transition:color .2s}
@@ -443,9 +443,9 @@ html:not(.js) .cue,.reduce .cue{display:none}
 .pl-note{margin:0;font-size:13px;line-height:1.5;color:var(--muted)}
 .planner .btn{width:100%}
 .planner-grid .viewer--globe{height:auto;min-height:clamp(380px,40vw,540px);margin:0}
-.ports li[role="button"]{cursor:pointer;transition:background .3s}
-.ports li[role="button"]:hover{background:rgba(255,255,255,.05)}
-.ports li[role="button"]:focus-visible{outline:2px solid var(--orange);outline-offset:-2px}
+.ports li.is-btn{cursor:pointer;transition:background .3s}
+.ports li.is-btn:hover{background:rgba(255,255,255,.05)}
+.ports li.is-btn:focus-visible{outline:2px solid var(--orange);outline-offset:-2px}
 .ports li.is-from b{color:#ffb070}
 .ports li.is-to b{color:#8fe6ff}
 .vtip{position:absolute;left:0;top:0;z-index:5;padding:7px 11px;border-radius:8px;background:rgba(6,17,31,.92);border:1px solid var(--line);color:#fff;font:700 11px/1 var(--font-body);letter-spacing:.12em;text-transform:uppercase;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .15s}
@@ -554,7 +554,7 @@ html:not(.js) .cue,.reduce .cue{display:none}
 .ports--chips li span{font-size:10px}
 .ports--chips li b{font-size:15px;letter-spacing:.02em}
 .ports--chips li small{font-size:12px}
-.ports--chips li[role="button"]:hover{background:rgba(255,255,255,.08)}
+.ports--chips li.is-btn:hover{background:rgba(255,255,255,.08)}
 .ports--chips li.is-from{border-color:#ffb070 !important}
 .ports--chips li.is-to{border-color:#8fe6ff !important}
 
@@ -808,3 +808,7 @@ html:not(.js) .cue,.reduce .cue{display:none}
 @media (prefers-reduced-motion:reduce){.kv__speed,.kv__pill{transition:none}}
 .kv__copy .eyebrow{white-space:nowrap;font-size:11px;letter-spacing:.14em}
 @media (max-width:767px),(orientation:portrait){.kv__copy .eyebrow{white-space:normal;font-size:10px;letter-spacing:.12em;line-height:1.5}}
+
+.pbtn{all:unset;box-sizing:border-box;display:flex;flex-direction:inherit;align-items:inherit;gap:inherit;width:100%;cursor:pointer}
+.pbtn:focus-visible{outline:2px solid var(--orange);outline-offset:6px;border-radius:10px}
+.ports li.is-btn:focus-within{background:rgba(255,255,255,.05)}
