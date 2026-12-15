@@ -350,42 +350,22 @@ page({
     address: [{ '@type': 'PostalAddress', addressLocality: 'Karachi', addressCountry: 'PK' }, { '@type': 'PostalAddress', addressLocality: 'Lisbon', addressCountry: 'PT' }, { '@type': 'PostalAddress', addressLocality: 'Dubai', addressCountry: 'AE' }]
   }),
   body: `
-<section class="kv" id="kv" aria-label="Our services, scroll to explore">
-  <div class="kv__scene" id="kv-scene">
-    <video class="kv__video" id="kv-vid" muted playsinline preload="auto" aria-hidden="true" tabindex="-1" disablepictureinpicture poster="https://d2ol7oe51mr4n9.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/2307e4bf-be39-42b4-b579-e168aeccabf0.jpg"></video>
-    <p class="kv__giant" id="kv-giant" aria-hidden="true">Our services</p>
-    <div class="kv__copy" id="kv-copy">
+<section class="kv2" aria-label="Introduction">
+  <div class="wrap kv2__copy">
+    <div>
       <span class="eyebrow">Karachi &nbsp;·&nbsp; Lisbon &nbsp;·&nbsp; Dubai &nbsp;·&nbsp; Global freight</span>
       <h1 class="display">Moving your cargo with <em>confidence.</em></h1>
+    </div>
+    <div class="kv2__side">
+      <p class="lead">Reliable freight forwarding and logistics across regional and international markets. Efficient cargo handling, transparent operations and on-time delivery from origin to destination.</p>
       <div class="actions">
         <a class="btn btn--primary" href="contact.html">Get a quote ${ic('arrow')}</a>
         <a class="callchip" href="tel:${PHONE_PT.tel}"><i>${ic('phone')}</i><span>Call us any time<b>${PHONE_PT.show}</b></span></a>
       </div>
     </div>
-    <div class="kv__speed" id="kv-speed" aria-hidden="true">00 KM/H</div>
-    <div class="kv__band" id="kv-band">
-      <div class="kv__strip" id="kv-strip">
-        <div class="kv__lead">
-          <h2 class="display">Everything your<br>cargo needs.<em>Under one roof.</em></h2>
-          <div class="kv__txt">
-            <p>From freight forwarding and NVOCC to trucking and container trading, we cover every stage of your shipment.</p>
-            <p>One team across Karachi, Lisbon and Dubai means one point of contact and clear communication from origin to destination.</p>
-          </div>
-        </div>
-        <ul class="kv__cards" id="kv-cards">
-          ${SERVICES.map((s) => `<li class="kv__card">
-            ${ic(s.icon)}
-            <h3 class="display kv__rev">${s.short.replace(/ /g, '<br>')}</h3>
-            <p class="kv__rev">${s.text}</p>
-            <a class="kv__more" href="services.html#${s.id}">Learn more ${ic('arrow')}</a>
-          </li>`).join('\n          ')}
-        </ul>
-      </div>
-      <a class="kv__pill" href="services.html" tabindex="-1">Our services</a>
-    </div>
   </div>
+  <div class="kv2__art"><img src="https://d2ol7oe51mr4n9.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/2307e4bf-be39-42b4-b579-e168aeccabf0.jpg" width="1920" height="1080" fetchpriority="high" decoding="async" alt="Reach stacker lifting a shipping container from a stack"></div>
 </section>
-<script src="assets/js/kvhero.js" defer></script>
 
 
 <section class="sec sec--paper" aria-labelledby="about-h">
