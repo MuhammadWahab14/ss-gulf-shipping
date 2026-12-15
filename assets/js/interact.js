@@ -156,6 +156,49 @@
     apply();
   }
 
+  /* ---------- port map: shows the route chosen in the planner, and lets visitors pick a destination ---------- */
+  $$('.wmap--live').forEach(function (map) {
+    var pins = $$('.wmap__pin', map), route = $('.wmap__route', map), byName = {};
+    pins.forEach(function (p) { byName[p.getAttribute('data-port')] = p; });
+    function xy(p) { return { x: parseFloat(p.getAttribute('data-x')), y: parseFloat(p.getAttribute('data-y')) }; }
+    function draw(a, b) {
+      pins.forEach(function (p) { p.classList.toggle('is-from', p === a); p.classList.toggle('is-to', p === b); });
+      var on = !!(a && b && a !== b);
+      map.classList.toggle('has-route', on);
+      if (!on) { route.setAttribute('d', ''); return; }
+      var s = xy(a), t = xy(b), dist = Math.hypot(t.x - s.x, t.y - s.y);
+      route.setAttribute('d', 'M' + s.x + ' ' + s.y + 'Q' + ((s.x + t.x) / 2) + ' ' + (((s.y + t.y) / 2) - dist * 0.22) + ' ' + t.x + ' ' + t.y);
+      route.style.animation = 'none'; void route.getBoundingClientRect(); route.style.animation = '';
+    }
+    function apply(r) { draw(byName[r.from] || null, byName[r.to] || null); }
+    window.addEventListener('globe:route', function (e) { apply(e.detail); });
+    pins.forEach(function (p) { p.addEventListener('click', function () { emit('port:select', { name: p.getAttribute('data-port') }); }); });
+    if (window.__lastRoute) apply(window.__lastRoute);
+  });
+
+  /* ---------- container drawing: size, condition and colour from the options ---------- */
+  (function () {
+    var svg = $('#cfg-svg'); if (!svg) return;
+    var g = function (id) { return d.getElementById(id); };
+    function set(id, o) { var el = g(id); if (el) Object.keys(o).forEach(function (k) { el.setAttribute(k, o[k]); }); }
+    function paint(s) {
+      var L = s.len === 20 ? 260 : 520, x = 320 - L / 2;
+      ['cfg-body', 'cfg-gloss', 'cfg-clip-r'].forEach(function (id) { set(id, { x: x, width: L }); });
+      set('cfg-ribs', { x: x, width: L }); set('cfg-top', { x: x, width: L }); set('cfg-bot', { x: x, width: L });
+      set('cc-tl', { x: x }); set('cc-bl', { x: x }); set('cc-tr', { x: x + L - 16 }); set('cc-br', { x: x + L - 16 });
+      g('cfg-doors').setAttribute('transform', 'translate(' + (x + L - 580) + ' 0)');
+      var big = s.len === 40; set('cfg-decal', { x: 320, 'font-size': big ? 34 : 17 }); set('cfg-line', { x: big ? 150 : 240, width: big ? 320 : 160, y: big ? 182 : 178 });
+      set('cfg-dim-l', { d: 'M' + x + ' 278h' + L + 'M' + x + ' 272v12M' + (x + L) + ' 272v12' });
+      g('cfg-dim-t').textContent = big ? '40 FT · 12.19 M' : '20 FT · 6.06 M';
+      g('cfg-body').setAttribute('fill', s.color);
+      var h = s.color.replace('#', ''), lum = (0.299 * parseInt(h.substr(0, 2), 16) + 0.587 * parseInt(h.substr(2, 2), 16) + 0.114 * parseInt(h.substr(4, 2), 16)) / 255, ink = lum > 0.5 ? '#0A1B33' : '#ffffff';
+      g('cfg-decal').setAttribute('fill', ink); g('cfg-line').setAttribute('fill', ink);
+      g('cfg-wear').setAttribute('opacity', s.used ? '1' : '0');
+    }
+    window.addEventListener('container:set', function (e) { paint(e.detail); });
+    if (window.__lastCfg) paint(window.__lastCfg);
+  })();
+
   /* the planner and container builder are not real submissions (kept out of the HTML so a strict CSP can stay on) */
   $$('#planner, #cfg').forEach(function (f) { f.addEventListener('submit', function (e) { e.preventDefault(); }); });
 

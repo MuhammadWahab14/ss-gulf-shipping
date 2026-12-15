@@ -25,10 +25,10 @@ function withCsp(html) {
   });
   const csp = [
     "default-src 'self' file:",
-    "script-src 'self' file: " + hashes.join(' ') + ' https://cdn.jsdelivr.net',
+    "script-src 'self' file: " + hashes.join(' '),
     "style-src 'self' file: 'unsafe-inline' https://fonts.googleapis.com",
     'font-src https://fonts.gstatic.com',
-    "img-src 'self' file: data: blob: https://flagcdn.com https://d2ol7oe51mr4n9.cloudfront.net",
+    "img-src 'self' file: data: blob: https://d2ol7oe51mr4n9.cloudfront.net",
     "media-src 'self' file: blob: https://d2ol7oe51mr4n9.cloudfront.net",
     "connect-src 'self' file:",
     "object-src 'none'",
@@ -102,17 +102,67 @@ const SPRITE = `<svg width="0" height="0" style="position:absolute" aria-hidden=
 <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
 </defs></svg>`;
 
+/* ---------------- flat maps and the container drawing (replace the old 3D viewers) ---------------- */
+const LAND = (() => { const bin = Buffer.from(fs.readFileSync(path.join(__dirname, 'data/landmask.b64'), 'utf8').trim(), 'base64'); return (i, j) => (bin[(j * 360 + i) >> 3] >> ((j * 360 + i) & 7)) & 1; })();
+// Dot-matrix world map cropped to lon0..lon1 / lat0..lat1. Pins are real buttons (planner map) or plain markers (office map).
+function worldMap({ id, lon0, lon1, lat0, lat1, pins, arcsFrom, label, interactive = false, coarseOnly = false }) {
+  const U = 10, W = (lon1 - lon0) * U, H = (lat1 - lat0) * U;
+  const X = (lon) => (lon - lon0) * U, Y = (lat) => (lat1 - lat) * U;
+  let dots = '', dotsCoarse = '';
+  for (let j = 0; j < 180; j++) for (let i = 0; i < 360; i++) {
+    if (!LAND(i, j)) continue;
+    const lon = -180 + (i + 0.5), lat = 90 - (j + 0.5);
+    if (lon < lon0 || lon > lon1 || lat < lat0 || lat > lat1) continue;
+    const seg = `M${X(lon).toFixed(1)} ${Y(lat).toFixed(1)}h0`;
+    if (!coarseOnly) dots += seg;
+    if (i % 2 === 0 && j % 2 === 0) dotsCoarse += seg;
+  }
+  const arc = (a, b) => { const x1 = X(a.lon), y1 = Y(a.lat), x2 = X(b.lon), y2 = Y(b.lat), d = Math.hypot(x2 - x1, y2 - y1); return `M${x1.toFixed(1)} ${y1.toFixed(1)}Q${((x1 + x2) / 2).toFixed(1)} ${(((y1 + y2) / 2) - d * 0.22).toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`; };
+  const from = arcsFrom && pins.find((p) => p.name === arcsFrom);
+  const arcs = from ? pins.filter((p) => p !== from && p.show !== false).map((p) => `<path d="${arc(from, p)}"/>`).join('') : '';
+  const pinHtml = pins.map((p) => {
+    const cls = 'wmap__pin' + (p.hub ? ' is-hub' : '') + (p.side ? ' side-' + p.side : '') + (p.label ? ' has-label' : '');
+    const pos = `style="left:${((p.lon - lon0) / (lon1 - lon0) * 100).toFixed(2)}%;top:${((lat1 - p.lat) / (lat1 - lat0) * 100).toFixed(2)}%" data-x="${X(p.lon).toFixed(1)}" data-y="${Y(p.lat).toFixed(1)}"`;
+    const txt = `<span class="wmap__dot"></span><span class="wmap__tip">${p.name}</span>`;
+    return interactive
+      ? `<button type="button" class="${cls}" ${pos} data-port="${p.name}" aria-label="Set ${p.name} as destination">${txt}</button>`
+      : `<span class="${cls}" ${pos}>${txt}</span>`;
+  }).join('');
+  return `<div class="wmap${interactive ? ' wmap--live' : ''}" id="${id}" style="aspect-ratio:${W} / ${H}" role="group" aria-label="${label}" data-w="${W}" data-h="${H}">
+    <svg class="wmap__svg" viewBox="0 0 ${W} ${H}" aria-hidden="true" focusable="false">${coarseOnly ? '' : `<path class="wmap__land fine" d="${dots}"/>`}<path class="wmap__land coarse${coarseOnly ? ' always' : ''}" d="${dotsCoarse}"/><g class="wmap__arcs">${arcs}</g><path class="wmap__route" d="" pathLength="1"/></svg>
+    ${pinHtml}
+  </div>`;
+}
+
+// Side-view shipping container. interact.js recolours and resizes it from the options.
+const containerSvg = () => `<svg class="cfgsvg" id="cfg-svg" viewBox="30 50 580 255" role="img" aria-label="Side view of the container you have specified" focusable="false">
+  <defs>
+    <clipPath id="cfg-clip"><rect id="cfg-clip-r" x="60" y="70" width="520" height="180"/></clipPath>
+    <pattern id="cfg-rib" width="16" height="10" patternUnits="userSpaceOnUse"><rect width="16" height="10" fill="none"/><rect x="0" width="6" height="10" fill="#000" fill-opacity=".17"/><rect x="6" width="2" height="10" fill="#fff" fill-opacity=".12"/></pattern>
+    <linearGradient id="cfg-sheen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".16"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".18"/></linearGradient>
+  </defs>
+  <ellipse id="cfg-shadow" cx="320" cy="262" rx="270" ry="10" fill="#000" fill-opacity=".35"/>
+  <g id="cfg-box">
+    <rect id="cfg-body" x="60" y="70" width="520" height="180" rx="3" fill="#F37021"/>
+    <rect id="cfg-ribs" x="60" y="78" width="520" height="164" fill="url(#cfg-rib)"/>
+    <rect id="cfg-gloss" x="60" y="70" width="520" height="180" rx="3" fill="url(#cfg-sheen)"/>
+    <g id="cfg-wear" opacity="0" clip-path="url(#cfg-clip)"><rect x="60" y="214" width="520" height="36" fill="#2b1a10" fill-opacity=".28"/><path d="M120 90v70M178 100v90M300 84v52M410 96v110M492 88v66" stroke="#7a3d1c" stroke-opacity=".5" stroke-width="5" stroke-linecap="round"/><path d="M90 232h60M250 226h90M430 236h110" stroke="#000" stroke-opacity=".28" stroke-width="6" stroke-linecap="round"/></g>
+    <rect id="cfg-top" x="60" y="70" width="520" height="9" fill="#000" fill-opacity=".28"/>
+    <rect id="cfg-bot" x="60" y="241" width="520" height="9" fill="#000" fill-opacity=".34"/>
+    <g id="cfg-doors" stroke="#000" stroke-opacity=".38"><path d="M556 82v156M566 82v156" stroke-width="3"/><circle cx="561" cy="160" r="0"/></g>
+    <g id="cfg-corners" fill="#1a2330"><rect id="cc-tl" x="60" y="68" width="16" height="14"/><rect id="cc-tr" x="564" y="68" width="16" height="14"/><rect id="cc-bl" x="60" y="238" width="16" height="14"/><rect id="cc-br" x="564" y="238" width="16" height="14"/></g>
+    <text id="cfg-decal" x="310" y="170" text-anchor="middle" font-family="Exo 2, Arial Black, Impact, sans-serif" font-weight="800" font-size="34" letter-spacing="2" fill="#0A1B33">SS GULF SHIPPING</text>
+    <rect id="cfg-line" x="150" y="182" width="320" height="3" fill="#0A1B33"/>
+  </g>
+  <g id="cfg-dim" stroke="currentColor" stroke-width="1.5" fill="none"><path id="cfg-dim-l" d="M60 278h520M60 272v12M580 272v12"/></g>
+  <text id="cfg-dim-t" x="320" y="296" text-anchor="middle" font-family="Public Sans, system-ui, sans-serif" font-size="13" font-weight="600" letter-spacing="1.5" fill="currentColor">40 FT · 12.19 M</text>
+</svg>`;
+
 const NAV = [['index.html', 'Home'], ['about.html', 'About us'], ['services.html', 'Our services'], ['contact.html', 'Contact us']];
 
-const IMPORTMAP = `<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>`;
-// The 3D scene is inlined so the site still works when opened straight from disk (file:// blocks external module files).
-const PORT3D = fs.readFileSync(path.join(__dirname, 'assets/js/port3d.js'), 'utf8');
 
-const VIEWERS3D = fs.readFileSync(path.join(__dirname, 'assets/js/viewers3d.js'), 'utf8');
-const MODELS = { 'freight-forwarding': 'ship', nvocc: 'container', trucking: 'truck', 'container-trading': 'stack' };
-const VLABEL = { ship: 'Interactive 3D container ship. Drag or use the arrow keys to rotate.', container: 'Interactive 3D SS Gulf Shipping container. Drag or use the arrow keys to rotate.', truck: 'Interactive 3D truck. Drag or use the arrow keys to rotate.', stack: 'Interactive 3D stack of shipping containers. Drag or use the arrow keys to rotate.' };
 
-function head({ title, desc, jsonld, three, file, robots, base }) {
+function head({ title, desc, jsonld, file, robots, base }) {
   const canon = file === 'index.html' ? SITE_URL : SITE_URL + file;
   return `<!doctype html>
 <html lang="en">
@@ -141,7 +191,7 @@ function head({ title, desc, jsonld, three, file, robots, base }) {
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@700;800&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script>(function(r){r.classList.add('js');if(matchMedia('(prefers-reduced-motion: reduce)').matches)r.classList.add('reduce')})(document.documentElement)</script>
-<link rel="stylesheet" href="assets/css/styles.css">${three ? '\n' + IMPORTMAP : ''}${jsonld ? `\n<script type="application/ld+json">${jsonld}</script>` : ''}
+<link rel="stylesheet" href="assets/css/styles.css">${jsonld ? `\n<script type="application/ld+json">${jsonld}</script>` : ''}
 </head>`;
 }
 
@@ -203,22 +253,20 @@ function footer() {
 </html>`;
 }
 
-function page({ file, title, desc, body, inner = true, jsonld, three = false, viewers = false, port3d = true, robots, base }) {
-  let html = `${head({ title, desc, jsonld, three, file, robots, base })}
+function page({ file, title, desc, body, inner = true, jsonld, robots, base }) {
+  let html = `${head({ title, desc, jsonld, file, robots, base })}
 <body${inner ? ' class="page-inner"' : ''}>
 ${header(file, inner)}
 <main id="main">
 ${body}
 </main>
 ${footer()}`;
-  if (three && port3d) html = html.replace('</body>', `<script type="module">\n${PORT3D}\n</script>\n</body>`);
-  if (viewers) html = html.replace('</body>', `<script type="module">\n${VIEWERS3D}\n</script>\n</body>`);
   html = withCsp(html);
   fs.writeFileSync(path.join(__dirname, file), html);
   console.log('wrote', file, (html.length / 1024).toFixed(1) + ' KB');
 }
 
-const pageHero = ({ img, alt, h1, crumb, view, tod }) => `<section class="phero"${view ? ` data-3d="${view}" data-tod="${tod}"` : ''}>
+const pageHero = ({ img, alt, h1, crumb }) => `<section class="phero">
   <div class="phero__bg"><img src="assets/img/${img}" alt="" fetchpriority="high"></div>
   <div class="wrap">
     <nav class="crumbs" aria-label="Breadcrumb"><a href="index.html">Home</a><span aria-hidden="true">/</span><span aria-current="page">${crumb}</span></nav>
@@ -245,14 +293,17 @@ const cta = `<section class="cta2" aria-labelledby="cta-h">
 </section>`;
 
 const portsBlock = (cls = 'sec--navy2') => `<section class="sec ${cls} ports-sec" aria-labelledby="ports-h">
-  <div class="wrap pgrid">
-    <div class="pgrid__globe">
-      <div class="viewer viewer--globe rv" data-viewer="globe" role="group" aria-label="Interactive 3D globe marking the ports and regions SS Gulf Shipping works. Drag or use the arrow keys to rotate; tap a port to select it."></div>
-    </div>
-    <div class="pgrid__ui">
+  <div class="wrap">
+    <div class="ports-head">
       <span class="eyebrow rv">Where we work</span>
       <h2 id="ports-h" class="display h2 rv" style="margin:18px 0 14px;max-width:none">Our currently working ports</h2>
       <p class="lead rv">Ports across the Gulf, the Indian subcontinent, South-East Asia and all over Europe.</p>
+    </div>
+    <div class="wmapcard rv">
+      ${worldMap({ id: 'port-map', lon0: -15, lon1: 125, lat0: -2, lat1: 62, interactive: true, arcsFrom: 'Karachi', label: 'Map of the ports and regions SS Gulf Shipping works. Select a port to set your destination.', pins: PORTS.map(([n]) => ({ name: n, lat: PORT_GEO[n][0], lon: PORT_GEO[n][1], hub: n === 'Karachi' })) })}
+      <ul class="wmap-legend" aria-hidden="true"><li><i class="hub"></i>Karachi office</li><li><i></i>Port or region we serve</li><li><i class="from"></i>Route origin</li><li><i class="to"></i>Route destination</li></ul>
+    </div>
+    <div class="pgrid2">
       <form class="planner rv" id="planner" data-ports="${PLANNER_DATA}" aria-labelledby="pl-h">
         <span class="eyebrow">Plan your shipment</span>
         <h3 id="pl-h" class="display">Pick a route</h3>
@@ -272,11 +323,14 @@ const portsBlock = (cls = 'sec--navy2') => `<section class="sec ${cls} ports-sec
         </label>
         <p class="pl-out" aria-live="polite"><b id="pl-route">Choose a route</b><span id="pl-dist"></span></p>
         <a class="btn btn--primary" id="pl-cta" href="contact.html#contact-form">Request a quote for this route ${ic('arrow')}</a>
-        <p class="pl-note">Tip: tap a port on the globe or in the list below to set your destination. The route is illustrative; we confirm routing, schedules and rates with you directly.</p>
+        <p class="pl-note">Tip: click a port on the map or in the list to set your destination. The route is illustrative; we confirm routing, schedules and rates with you directly.</p>
       </form>
-      <ul class="ports ports--chips">
+      <div>
+        <p class="pgrid2__h rv">Ports and regions</p>
+        <ul class="ports ports--chips">
         ${PORTS.filter(([n]) => n !== 'Karachi').map(([n, c], i) => `<li class="rv" style="--d:${(i % 6) * 0.05}s"><span>${String(i + 1).padStart(2, '0')}</span><b>${n}</b><small>${c}</small></li>`).join('\n        ')}
       </ul>
+      </div>
     </div>
   </div>
 </section>`;
@@ -287,7 +341,7 @@ const chapters = [
 ];
 
 page({
-  file: 'index.html', inner: true, three: true, port3d: false, viewers: true,
+  file: 'index.html', inner: true,
   title: 'SS Gulf Shipping — Moving your cargo with confidence',
   desc: 'Freight forwarding, NVOCC, trucking and container trading from Karachi, Lisbon and Dubai. Efficient cargo handling, transparent operations and on-time delivery.',
   jsonld: JSON.stringify({
@@ -362,7 +416,7 @@ page({
     </div>
     <div class="svc-bento">
       ${SERVICES.map((s, i) => `<a class="card ${i === 0 ? 'card--feature' : 'card--row'} rv" style="--d:${i * 0.07}s" href="services.html#${s.id}">
-        <div class="card__img viewer" data-viewer="${MODELS[s.id]}" role="group" aria-label="${VLABEL[MODELS[s.id]]}"><img src="assets/img/${s.img}" loading="lazy" alt="${s.alt}"><span class="card__ic">${ic(s.icon)}</span></div>
+        <div class="card__img"><img src="assets/img/${s.img}" loading="lazy" alt="${s.alt}"><span class="card__ic">${ic(s.icon)}</span></div>
         <div class="card__body"><span class="card__n">0${i + 1}</span><h3>${s.title}</h3><p>${s.text}</p><span class="link">Read more ${ic('arrow')}</span></div>
       </a>`).join('\n      ')}
     </div>
@@ -388,7 +442,7 @@ ${cta}`
 
 /* ---------------- ABOUT ---------------- */
 page({
-  file: 'about.html', three: true, viewers: true,
+  file: 'about.html',
   title: 'About SS Gulf Shipping — Freight Forwarding & NVOCC',
   desc: 'SS Gulf Shipping is a customer-focused freight forwarding and shipping company. Read our mission, vision, philosophy and core values.',
   jsonld: crumbLD('About us', 'about.html'),
@@ -461,7 +515,7 @@ ${pageHero({ img: 'tug.webp', h1: 'About us', crumb: 'About us', view: 'ship', t
         <h2 id="sf-h" class="display">Secure handling, global standards</h2>
         <p class="lead">SS Gulf Shipping operates in compliance with international maritime regulations and safety standards, ensuring secure handling of cargo and adherence to global shipping laws.</p>
       </div>
-      <div class="viewer viewer--sq" data-viewer="ship" role="group" aria-label="${VLABEL.ship}"><i class="fb">${ic('shield')}</i></div>
+      <div class="banner__img"><img src="assets/img/loading.jpg" loading="lazy" alt="Port workers and trucks below a container crane loading a vessel"></div>
     </div>
   </div>
 </section>
@@ -471,7 +525,7 @@ ${cta}`
 
 /* ---------------- SERVICES ---------------- */
 page({
-  file: 'services.html', three: true, viewers: true,
+  file: 'services.html',
   title: 'Our services — Freight Forwarding, NVOCC | SS Gulf Shipping',
   desc: 'FCL and LCL freight forwarding, NVOCC, trucking and container trading, plus the Gulf, Asian and European ports and regions we work.',
   jsonld: crumbLD('Services', 'services.html', SERVICES.map((s) => ({ '@type': 'Service', name: s.title, description: s.text, url: SITE_URL + 'services.html#' + s.id, provider: { '@type': 'Organization', name: SITE } }))),
@@ -494,7 +548,7 @@ ${pageHero({ img: 'docks.webp', h1: 'Our services', crumb: 'Services', view: 'cr
 <section class="sec sec--navy stack" aria-label="Our services">
   <div class="wrap">
     ${SERVICES.map((s, i) => `<article class="svc-card" id="${s.id}" style="--i:${i}">
-      <div class="svc-card__viewer viewer" data-viewer="${MODELS[s.id]}" role="group" aria-label="${VLABEL[MODELS[s.id]]}"><img src="assets/img/${s.img}" loading="lazy" alt="${s.alt}"><span class="svc-row__n" aria-hidden="true">0${i + 1}</span></div>
+      <div class="svc-card__viewer"><img src="assets/img/${s.img}" loading="lazy" alt="${s.alt}"><span class="svc-row__n" aria-hidden="true">0${i + 1}</span></div>
       <div class="svc-card__body">
         <span class="eyebrow">${s.short}</span>
         <h2 class="display">${s.title}</h2>
@@ -524,7 +578,7 @@ ${pageHero({ img: 'docks.webp', h1: 'Our services', crumb: 'Services', view: 'cr
         <p class="cfg-sum" aria-live="polite"><b id="cfg-sum">40 ft · New · Orange</b><span>Illustrative preview. Availability and prices on request.</span></p>
         <a class="btn btn--primary" id="cfg-cta" href="contact.html#contact-form">Enquire about this container ${ic('arrow')}</a>
       </form>
-      <div class="viewer viewer--cfg rv" style="--d:.1s" data-viewer="container-config" role="group" aria-label="Interactive 3D container preview. Drag to rotate; use the options to change size, condition and colour."></div>
+      <div class="cfg__stage rv" style="--d:.1s">${containerSvg()}</div>
     </div>
   </div>
 </section>
@@ -549,7 +603,7 @@ ${cta}`
 /* ---------------- CONTACT ---------------- */
 const mapLink = q => `https://www.google.com/maps/search/?api=1&amp;query=${encodeURIComponent(q)}`;
 page({
-  file: 'contact.html', three: true, viewers: true,
+  file: 'contact.html',
   title: 'Contact us — Karachi, Lisbon & Dubai | SS Gulf Shipping',
   desc: 'Contact SS Gulf Shipping in Karachi, Lisbon or Dubai for freight forwarding, NVOCC, trucking and container trading quotes. Call, email or send a request.',
   jsonld: crumbLD('Contact us', 'contact.html'),
@@ -608,7 +662,7 @@ ${pageHero({ img: 'night.webp', h1: 'Contact us', crumb: 'Contact us', view: 'ya
       </form>
 
       <aside class="contact2__aside rv" style="--d:.1s" aria-label="Our offices">
-        <div class="viewer viewer--offices" data-viewer="globe-offices" role="group" aria-label="Interactive 3D globe linking our offices in Karachi, Lisbon and Dubai. Drag or use the arrow keys to rotate."><span class="vcap">Karachi <b>⇄</b> Lisbon <b>⇄</b> Dubai</span></div>
+        <div class="wmapcard">${worldMap({ id: 'office-map', lon0: -22, lon1: 90, lat0: 2, lat1: 58, coarseOnly: true, arcsFrom: 'Lisbon', label: 'Map showing our offices in Karachi, Lisbon and Dubai', pins: [{ name: 'Lisbon', lat: 38.72, lon: -9.14, hub: true, side: 'r' }, { name: 'Dubai', lat: 25.2, lon: 55.27, hub: true, side: 't' }, { name: 'Karachi', lat: 24.86, lon: 67.0, hub: true, side: 'b' }] })}</div>
         <p class="hours-card">${ic('clock')}<span>${HOURS}</span></p>
       </aside>
     </div>
@@ -626,7 +680,7 @@ const legalLayout = (inner) => {
 };
 
 page({
-  file: 'privacy.html', three: true,
+  file: 'privacy.html',
   title: 'Privacy Policy — SS Gulf Shipping',
   desc: 'How SS Gulf Shipping collects, uses and protects personal information submitted through this website, and the choices you have.',
   jsonld: crumbLD('Privacy Policy', 'privacy.html'),
@@ -655,7 +709,7 @@ ${cta}`
 });
 
 page({
-  file: 'terms.html', three: true,
+  file: 'terms.html',
   title: 'Terms & Conditions — SS Gulf Shipping',
   desc: 'Terms for using the SS Gulf Shipping website and how quotes and shipments are handled. Read them before requesting a quote.',
   jsonld: crumbLD('Terms & Conditions', 'terms.html'),
