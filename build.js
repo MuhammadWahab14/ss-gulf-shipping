@@ -350,21 +350,17 @@ page({
     address: [{ '@type': 'PostalAddress', addressLocality: 'Karachi', addressCountry: 'PK' }, { '@type': 'PostalAddress', addressLocality: 'Lisbon', addressCountry: 'PT' }, { '@type': 'PostalAddress', addressLocality: 'Dubai', addressCountry: 'AE' }]
   }),
   body: `
-<section class="kv2" aria-label="Introduction">
-  <div class="wrap kv2__copy">
-    <div>
-      <span class="eyebrow">Karachi &nbsp;·&nbsp; Lisbon &nbsp;·&nbsp; Dubai &nbsp;·&nbsp; Global freight</span>
-      <h1 class="display">Moving your cargo with <em>confidence.</em></h1>
-    </div>
-    <div class="kv2__side">
-      <p class="lead">Reliable freight forwarding and logistics across regional and international markets. Efficient cargo handling, transparent operations and on-time delivery from origin to destination.</p>
-      <div class="actions">
-        <a class="btn btn--primary" href="contact.html">Get a quote ${ic('arrow')}</a>
-        <a class="callchip" href="tel:${PHONE_PT.tel}"><i>${ic('phone')}</i><span>Call us any time<b>${PHONE_PT.show}</b></span></a>
-      </div>
+<section class="hero2" aria-label="Introduction">
+  <img class="hero2__bg" src="assets/img/hero.jpg" width="1920" height="1080" fetchpriority="high" decoding="async" alt="Container port at dusk with gantry cranes, stacked containers and a yellow terminal truck">
+  <div class="wrap hero2__in">
+    <span class="eyebrow">Karachi &nbsp;·&nbsp; Lisbon &nbsp;·&nbsp; Dubai &nbsp;·&nbsp; Global freight</span>
+    <h1 class="display">Moving your cargo with <em>confidence.</em></h1>
+    <p class="lead">Reliable freight forwarding and logistics across regional and international markets. Efficient cargo handling, transparent operations and on-time delivery from origin to destination.</p>
+    <div class="actions">
+      <a class="btn btn--primary" href="contact.html">Get a quote ${ic('arrow')}</a>
+      <a class="callchip" href="tel:${PHONE_PT.tel}"><i>${ic('phone')}</i><span>Call us any time<b>${PHONE_PT.show}</b></span></a>
     </div>
   </div>
-  <div class="kv2__art"><img src="https://d2ol7oe51mr4n9.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/2307e4bf-be39-42b4-b579-e168aeccabf0.jpg" width="1920" height="1080" fetchpriority="high" decoding="async" alt="Reach stacker lifting a shipping container from a stack"></div>
 </section>
 
 
